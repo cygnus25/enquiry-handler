@@ -1,0 +1,69 @@
+{
+  "name": "Small-Business Enquiry Handler (Friday Weekly Summary)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [5],
+              "triggerAtHour": 16
+            }
+          ]
+        }
+      },
+      "id": "node-schedule",
+      "name": "Every Friday 4pm",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Enquiries"
+        },
+        "options": {}
+      },
+      "id": "node-read-sheet",
+      "name": "Read Enquiries Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json);\nconst now = Date.now();\nconst sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;\n\nconst recent = rows.filter(r => {\n  const t = Date.parse(r.received_at || '');\n  return !Number.isNaN(t) ? t >= sevenDaysAgo : true;\n});\n\nconst byCategory = {};\nlet pendingCount = 0;\n\nfor (const r of recent) {\n  const cat = r.category || 'Other';\n  byCategory[cat] = (byCategory[cat] || 0) + 1;\n  if ((r.status || '').toLowerCase() === 'pending approval') {\n    pendingCount++;\n  }\n}\n\nconst lines = [\n  `Weekly Enquiry Summary (${new Date().toISOString().slice(0, 10)})`,\n  `Total enquiries (last 7 days): ${recent.length}`,\n  `Still Pending Approval / Unanswered: ${pendingCount}`,\n  'Breakdown by type:'\n];\nfor (const [k, v] of Object.entries(byCategory)) {\n  lines.push(`- ${k}: ${v}`);\n}\n\nreturn [{\n  json: {\n    total_enquiries: recent.length,\n    pending_approval: pendingCount,\n    by_category: byCategory,\n    summary_text: lines.join('\\n')\n  }\n}];"
+      },
+      "id": "node-aggregate",
+      "name": "Compute Weekly Metrics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 300]
+    }
+  ],
+  "connections": {
+    "Every Friday 4pm": {
+      "main": [
+        [{ "node": "Read Enquiries Sheet", "type": "main", "index": 0 }]
+      ]
+    },
+    "Read Enquiries Sheet": {
+      "main": [
+        [{ "node": "Compute Weekly Metrics", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

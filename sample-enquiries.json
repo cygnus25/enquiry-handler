@@ -1,0 +1,23 @@
+[
+  {
+    "from_name": "Sarah Jenkins",
+    "from_email": "sarah.jenkins@oakwoodbuilders.co.nz",
+    "company": "Oakwood Builders Ltd",
+    "subject": "Quote request for 12-person office IT & M365 setup",
+    "body": "Hi team, we are moving into a new office in Mount Wellington next month and need a quote for setting up Microsoft 365, SharePoint, and basic automation for 12 staff. Could someone send pricing and availability this week? Thanks, Sarah"
+  },
+  {
+    "from_name": "Mark Patel",
+    "from_email": "m.patel@harbourfreight.co.nz",
+    "company": "Harbour Freight NZ",
+    "subject": "Issue with invoice #4412 and delayed follow-up",
+    "body": "Hello, I emailed twice last week about an overcharge on invoice #4412 and haven't heard back yet. Please look into this urgently and let me know when a corrected invoice will be issued."
+  },
+  {
+    "from_name": "Chloe Wong",
+    "from_email": "chloe@greenleafcafe.nz",
+    "company": "Greenleaf Cafe",
+    "subject": "Quick question about your opening hours",
+    "body": "Hi there, just checking if you're open on Saturdays for a quick consultation or if everything is weekday only? Cheers, Chloe"
+  }
+]

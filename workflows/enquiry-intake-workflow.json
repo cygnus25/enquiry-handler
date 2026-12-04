@@ -1,0 +1,142 @@
+{
+  "name": "Small-Business Enquiry Handler (Intake & Triage)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "enquiry-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-webhook",
+      "name": "Enquiry Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "enquiry-intake"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:20128/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'gpt-4o-mini', temperature: 0.2, response_format: { type: 'json_object' }, messages: [ { role: 'system', content: 'You triage small-business customer enquiries. Return ONLY valid JSON with keys: customer_name, first_name, last_name, company, email, category (one of: Quote Request, Complaint, General Question, Other), urgency (High, Medium, Low), summary (1 concise sentence), draft_reply (polite 3-5 sentence email reply ready for human approval, without inventing pricing or promises).' }, { role: 'user', content: 'From: ' + ($json.body.from_name || '') + ' <' + ($json.body.from_email || '') + '>\\nCompany: ' + ($json.body.company || '') + '\\nSubject: ' + ($json.body.subject || '') + '\\nMessage: ' + ($json.body.body || '') } ] }) }}",
+        "options": {}
+      },
+      "id": "node-ai-triage",
+      "name": "AI Triage & Draft Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst webhookData = $('Enquiry Webhook').first().json.body || {};\nlet parsed = {};\ntry {\n  const content = raw.choices?.[0]?.message?.content || '{}';\n  parsed = JSON.parse(content);\n} catch (e) {\n  parsed = {\n    customer_name: webhookData.from_name || 'Unknown',\n    first_name: (webhookData.from_name || 'Unknown').split(' ')[0],\n    last_name: (webhookData.from_name || '').split(' ').slice(1).join(' '),\n    company: webhookData.company || '',\n    email: webhookData.from_email || '',\n    category: 'Other',\n    urgency: 'Medium',\n    summary: webhookData.subject || 'Enquiry received (AI parse fallback)',\n    draft_reply: 'Thank you for reaching out. A team member will review your enquiry and get back to you shortly.'\n  };\n}\n\nreturn [{\n  json: {\n    enquiry_id: 'ENQ-' + Date.now().toString().slice(-6),\n    received_at: new Date().toISOString(),\n    customer_name: parsed.customer_name || webhookData.from_name || '',\n    first_name: parsed.first_name || (webhookData.from_name || '').split(' ')[0] || '',\n    last_name: parsed.last_name || (webhookData.from_name || '').split(' ').slice(1).join(' ') || '',\n    company: parsed.company || webhookData.company || '',\n    email: parsed.email || webhookData.from_email || '',\n    subject: webhookData.subject || '',\n    category: parsed.category || 'General Question',\n    urgency: parsed.urgency || 'Medium',\n    summary: parsed.summary || '',\n    draft_reply: parsed.draft_reply || '',\n    status: 'Pending Approval'\n  }\n}];"
+      },
+      "id": "node-parse",
+      "name": "Normalize & Set Pending Approval",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "upsert",
+        "email": "={{ $json.email }}",
+        "additionalFields": {
+          "firstName": "={{ $json.first_name }}",
+          "lastName": "={{ $json.last_name }}",
+          "companyName": "={{ $json.company }}"
+        }
+      },
+      "id": "node-hubspot",
+      "name": "Log Contact in HubSpot CRM",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.1,
+      "position": [980, 200],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Enquiries"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "node-sheets",
+      "name": "Log Row in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [980, 400],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $('Normalize & Set Pending Approval').first().json }}",
+        "options": {}
+      },
+      "id": "node-respond",
+      "name": "Return Triage Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1240, 300]
+    }
+  ],
+  "connections": {
+    "Enquiry Webhook": {
+      "main": [
+        [{ "node": "AI Triage & Draft Reply", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI Triage & Draft Reply": {
+      "main": [
+        [{ "node": "Normalize & Set Pending Approval", "type": "main", "index": 0 }]
+      ]
+    },
+    "Normalize & Set Pending Approval": {
+      "main": [
+        [
+          { "node": "Log Contact in HubSpot CRM", "type": "main", "index": 0 },
+          { "node": "Log Row in Google Sheets", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Log Contact in HubSpot CRM": {
+      "main": [
+        [{ "node": "Return Triage Result", "type": "main", "index": 0 }]
+      ]
+    },
+    "Log Row in Google Sheets": {
+      "main": [
+        [{ "node": "Return Triage Result", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
