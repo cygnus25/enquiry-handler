@@ -2,7 +2,7 @@
 
 An automated customer enquiry triage pipeline built on [n8n](https://n8n.io/), an OpenAI-compatible LLM, HubSpot Free CRM, and Google Sheets. It classifies incoming enquiries, extracts contact details, drafts a polite response, and holds every reply behind a `Pending Approval` human-in-the-loop gate before anything is sent.
 
-![Small-Business Enquiry Handler: n8n AI triage workflow and Pending Approval HITL gate](assets/enquiry-handler-overview.svg)
+![Small-Business Enquiry Handler: n8n AI triage workflow and Pending Approval HITL gate](assets/enquiry-handler-overview.jpg)
 
 ## Architecture
 
